@@ -195,7 +195,9 @@ async function registerPush(loud = false) {
 // ---------- Beitreten ----------
 async function start() {
   await signInAnonymously(auth);
+  await autoSeed();
   watchReset();
+  ensurePresetPlayers();
 
   onSnapshot(collection(db, "players"), (snap) => {
     const box = $("#existing-players");
@@ -1297,6 +1299,71 @@ $("#alarm-test").onclick = () => fireAlarm(Date.now(), true);
 // ---------- Alles zurücksetzen (mit Code) ----------
 const RESET_CODE = "1012"; // hier ändern, wenn ihr einen anderen Code wollt
 const SEEN_RESET = "riga-reset";
+// Feste Mitspieler: werden beim Zurücksetzen mit 0 Punkten neu angelegt
+const PRESET_PLAYERS = ["Kevin", "Philipp", "Julian", "Steven", "Patrick"];
+// Einmaliger Neustart: Ändert sich dieser Wert, setzt das erste Gerät, das die App öffnet, alles zurück
+const SEED_VERSION = "2026-12-06";
+const freshPlayer = (name) => ({ name, points: 0, secrets: [], titles: [] });
+
+async function seedPresetPlayers() {
+  const b = writeBatch(db);
+  PRESET_PLAYERS.forEach((n) => b.set(doc(db, "players", slug(n)), freshPlayer(n)));
+  await b.commit();
+}
+async function ensurePresetPlayers() {
+  try {
+    for (const n of PRESET_PLAYERS) {
+      const ref = doc(db, "players", slug(n));
+      if (!(await getDoc(ref)).exists()) await setDoc(ref, freshPlayer(n));
+    }
+  } catch {}
+}
+
+// Alles löschen (so lange, bis nichts mehr übrig ist) und die festen Spieler mit 0 Punkten anlegen
+async function wipeAndSeed() {
+  for (let round = 0; round < 3; round++) {
+    let left = 0;
+    for (const c of ["players", "log", "chat", "trials", "polls", "rounds"]) left += await deleteAllIn(c);
+    const b = writeBatch(db);
+    ["state", "imposter", "settings"].forEach((d) => b.delete(doc(db, "game", d)));
+    await b.commit();
+    if (left === 0) break;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  await seedPresetPlayers();
+}
+
+// Einmaliger automatischer Neustart nach einem Update (nur ein Gerät führt ihn aus)
+async function autoSeed() {
+  const ref = doc(db, "game", "meta");
+  const resetId = Date.now();
+  let mine = false;
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const d = snap.exists() ? snap.data() : {};
+      if (d.seed === SEED_VERSION) return;
+      tx.set(ref, { ...d, seed: SEED_VERSION, resetId });
+      mine = true;
+    });
+  } catch (e) {
+    console.error(e);
+    return;
+  }
+  if (!mine) return;
+  localStorage.setItem(SEEN_RESET, String(resetId));
+  localStorage.removeItem("riga-player");
+  meId = null;
+  toast("Neustart: Alle Punkte werden auf 0 gesetzt …");
+  await new Promise((r) => setTimeout(r, 2500));
+  try {
+    await wipeAndSeed();
+    toast("Neustart fertig ✓ Alle starten bei 0");
+  } catch (e) {
+    console.error(e);
+    toast("Neustart fehlgeschlagen: " + e.message);
+  }
+}
 
 async function deleteAllIn(colName) {
   const snap = await getDocs(collection(db, colName));
@@ -1318,22 +1385,14 @@ $("#reset-form").addEventListener("submit", async (e) => {
   try {
     // 1. Alle Geräte abmelden, damit niemand mehr schreibt
     const resetId = Date.now();
-    await setDoc(doc(db, "game", "meta"), { resetId });
+    await setDoc(doc(db, "game", "meta"), { resetId }, { merge: true });
     localStorage.setItem(SEEN_RESET, String(resetId));
     unsubs.forEach((u) => u());
     unsubs = [];
     await new Promise((r) => setTimeout(r, 2500));
-    // 2. Alles löschen und so lange wiederholen, bis nichts mehr übrig ist
-    for (let round = 0; round < 3; round++) {
-      let left = 0;
-      for (const c of ["players", "log", "chat", "trials", "polls", "rounds"]) left += await deleteAllIn(c);
-      const b = writeBatch(db);
-      ["state", "imposter", "settings"].forEach((d) => b.delete(doc(db, "game", d)));
-      await b.commit();
-      if (left === 0) break;
-      await new Promise((r) => setTimeout(r, 1500));
-    }
-    toast("Alles zurückgesetzt ✓");
+    // 2. Alles löschen, feste Spieler mit 0 Punkten neu anlegen
+    await wipeAndSeed();
+    toast("Alles zurückgesetzt ✓ Alle starten bei 0");
   } catch (err) {
     console.error(err);
     toast("Zurücksetzen fehlgeschlagen: " + err.message);
