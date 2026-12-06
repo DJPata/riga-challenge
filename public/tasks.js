@@ -415,7 +415,7 @@ export const IMPOSTER_WORDS = {
 // Alle Zeiten in Riga-Zeit (+02:00). loc = welche Aufgaben in dieser Zeit kommen.
 // pause = keine Pflicht-Alarme. surprise = vorher wird nur der Teaser-Titel gezeigt.
 // teasers: min = Minuten relativ zum Start (negativ = vorher). startText = Meldung beim Start.
-export const TRIP = { start: "2026-12-10T13:00:00+02:00", end: "2026-12-13T14:30:00+02:00" };
+export const TRIP = { start: "2026-12-10T12:00:00+02:00", end: "2026-12-13T04:30:00+02:00" };
 export const SCHEDULE = [
   {
     id: "ankunft", title: "Ankunft & Transfer ins Hotel", icon: "✈️",
@@ -423,14 +423,8 @@ export const SCHEDULE = [
     startText: "✈️ Willkommen in Riga! Ab 14 Uhr läuft der Automat. Sveiki! 🇱🇻",
   },
   {
-    id: "axt", title: "Axt- & Messerwerfen", icon: "🪓",
-    start: "2026-12-10T15:00:00+02:00", end: "2026-12-10T16:15:00+02:00", loc: "axt", noBooze: true,
-    teasers: [{ min: -60, text: "🪓 In 1 Stunde wird's scharf! Wer trifft, gewinnt. Wer daneben wirft, macht Liegestütze. Vorher nüchtern bleiben, Zielwasser gibt's danach 😉" }],
-    startText: "🪓 Axt- & Messerwerfen läuft! Wurf-Aufgaben sind freigeschaltet. Strafen hier: Liegestütze statt Shots.",
-  },
-  {
     id: "altstadt", title: "Altstadt erkunden", icon: "🏰",
-    start: "2026-12-10T16:30:00+02:00", end: "2026-12-10T18:00:00+02:00", loc: "stadt",
+    start: "2026-12-10T14:30:00+02:00", end: "2026-12-10T18:00:00+02:00", loc: "stadt",
     startText: "🏰 Altstadt! Stadt- und Lettland-Aufgaben sind freigeschaltet. Sucht die Katzen auf dem Katzenhaus 🐈‍⬛",
   },
   {
@@ -467,18 +461,23 @@ export const SCHEDULE = [
   },
   {
     id: "freizeit", title: "Freizeit", icon: "🎲",
-    start: "2026-12-12T10:00:00+02:00", end: "2026-12-13T03:00:00+02:00", loc: "stadt",
+    start: "2026-12-12T10:00:00+02:00", end: "2026-12-12T19:00:00+02:00", loc: "stadt",
     startText: "🎲 Freizeit! Kein Programm, aber der Automat kennt keine Freizeit 😈 Seid ihr in einer Bar? Dann den Bar-Knopf drücken.",
   },
   {
     id: "finale", title: "Finale", icon: "🏁",
-    start: "2026-12-13T12:00:00+02:00", end: "2026-12-13T14:30:00+02:00", loc: "stadt",
-    teasers: [{ min: -60, text: "🏁 In 1 Stunde beginnt das Finale! Letzte Chance, Punkte zu holen. Der Letzte bekommt die Verlierer-Aufgabe 😬" }],
-    startText: "🏁 FINALE! Letzte Aufgaben, letzte Urteile, letzte Runde. Um 14 Uhr zieht der Letzte seine Verlierer-Aufgabe (Punkte → Finale).",
+    start: "2026-12-12T19:00:00+02:00", end: "2026-12-12T21:00:00+02:00", loc: "bar",
+    teasers: [{ min: -60, text: "🏁 In 1 Stunde beginnt das Finale! Letzte Chance, Punkte zu holen. Um 21 Uhr zieht der Letzte seine Verlierer-Aufgabe 😬" }],
+    startText: "🏁 FINALE! Letzte Aufgaben, letzte Urteile, letzte Runde. Um 21 Uhr zieht der Letzte seine Verlierer-Aufgabe (Punkte → Finale).",
   },
   {
-    id: "abflug", title: "Transfer & Abflug", icon: "✈️",
-    start: "2026-12-13T14:30:00+02:00", end: "2026-12-13T18:00:00+02:00", loc: "stadt", pause: true,
-    startText: "✈️ Ab zum Flughafen. Paldies, Rīga! Das Spiel ist vorbei. Endstand unter Punkte 🏆",
+    id: "letzte-nacht", title: "Letzte Nacht in Riga", icon: "🌙",
+    start: "2026-12-12T21:00:00+02:00", end: "2026-12-13T03:00:00+02:00", loc: "bar",
+    startText: "🌙 Die Verlierer-Aufgabe ist gezogen. Jetzt zählt nur noch eins: die letzte Nacht in Riga. Der Wecker für den Rückflug klingelt früh, Priekā! 🍻",
+  },
+  {
+    id: "abflug", title: "Transfer & Rückflug 7:40", icon: "✈️",
+    start: "2026-12-13T04:30:00+02:00", end: "2026-12-13T09:00:00+02:00", loc: "stadt", pause: true,
+    startText: "✈️ Aufstehen, Koffer, Flughafen! Rückflug um 7:40. Paldies, Rīga! Endstand unter Punkte 🏆",
   },
 ];
