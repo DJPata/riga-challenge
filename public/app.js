@@ -37,8 +37,8 @@ const eventAt = (t) => EVENTS.find((e) => t >= e.s && t < e.e) || null;
 const nextEventAfter = (t) => EVENTS.filter((e) => e.s > t).sort((a, b) => a.s - b.s)[0] || null;
 const scheduleMode = () => inTrip(nowS()) || !!eventAt(nowS());
 const evTitle = (e, t = nowS()) => (e.surprise && t < e.s ? `${e.teaserIcon || "❓"} ${e.teaserTitle || "Überraschung"}` : `${e.icon} ${e.title}`);
-const hm = (t) => new Date(t).toLocaleTimeString("de-DE", { timeZone: "Europe/Riga", hour: "2-digit", minute: "2-digit" });
-const dayHm = (t) => new Date(t).toLocaleString("de-DE", { timeZone: "Europe/Riga", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const hm = (t, tz = "Europe/Riga") => new Date(t).toLocaleTimeString("de-DE", { timeZone: tz || "Europe/Riga", hour: "2-digit", minute: "2-digit" });
+const dayHm = (t, tz = "Europe/Riga") => new Date(t).toLocaleString("de-DE", { timeZone: tz || "Europe/Riga", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const penalty = () => (eventAt(nowS())?.noBooze ? "10 Liegestütze" : "Strafshot");
 
 // ---------- Standort ----------
@@ -92,9 +92,9 @@ function renderWhere() {
     const L = LOCATIONS.find((l) => l.id === loc);
     $("#sched-now").innerHTML = `
       <div class="now-line"><span class="now-big">${ev ? evTitle(ev, t) : "🎲 Freies Programm"}</span>
-        ${ev ? `<span class="muted small">bis ${hm(ev.e)}</span>` : ""}</div>
+        ${ev ? `<span class="muted small">bis ${hm(ev.e, ev.tz)}</span>` : ""}</div>
       <div class="muted small">Aufgaben: ${barOn ? "🍺 Bar" : L ? `${L.icon} ${L.name}` : "–"}${ev?.noBooze && !barOn ? " · Strafen hier: 10 Liegestütze statt Shot" : ""}</div>
-      ${nx ? `<div class="next-line">Als Nächstes: <b>${evTitle(nx, t)}</b> · ${dayHm(nx.s)}</div>` : ""}`;
+      ${nx ? `<div class="next-line">Als Nächstes: <b>${evTitle(nx, t)}</b> · ${dayHm(nx.s, nx.tz)}${nx.tz === "Europe/Berlin" ? " (dt. Zeit)" : ""}</div>` : ""}`;
   }
   const b = $("#bar-btn");
   b.textContent = barOn ? `🍺 Bar-Modus an (bis ${hm(me.barUntil)}) · beenden` : "🍺 Wir sind in einer Bar";
@@ -917,7 +917,7 @@ function renderProgram() {
     const head = day !== lastDay ? `<li class="day">${day}</li>` : "";
     lastDay = day;
     const state = t >= e.e ? "past" : t >= e.s ? "now" : "";
-    return `${head}<li class="${state}"><span class="pt">${hm(e.s)}–${hm(e.e)}</span><span>${evTitle(e, t)}</span></li>`;
+    return `${head}<li class="${state}"><span class="pt">${hm(e.s, e.tz)}–${hm(e.e, e.tz)}</span><span>${evTitle(e, t)}${e.tz === "Europe/Berlin" ? " <small class=\"muted\">(dt. Zeit)</small>" : ""}</span></li>`;
   }).join("");
 }
 

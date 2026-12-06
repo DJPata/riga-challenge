@@ -418,6 +418,21 @@ export const IMPOSTER_WORDS = {
 export const TRIP = { start: "2026-12-10T12:00:00+02:00", end: "2026-12-13T04:30:00+02:00" };
 export const SCHEDULE = [
   {
+    // tz: Uhrzeit wird in deutscher Zeit angezeigt (vor der Landung)
+    id: "treffpunkt", title: "Treffpunkt Rauenberg", icon: "🚐", tz: "Europe/Berlin",
+    start: "2026-12-10T03:45:00+01:00", end: "2026-12-10T05:00:00+01:00", loc: "stadt", pause: true,
+    teasers: [
+      { min: -405, text: "⏰ Morgen um 3:45 Uhr: Treffpunkt in Rauenberg! Wecker stellen, Koffer packen, Ausweis nicht vergessen. Und heute nicht zu lange machen 😉" },
+      { min: -30, text: "🚐 In 30 Minuten: Treffpunkt Rauenberg! Augen auf, Kaffee rein, los geht's." },
+    ],
+    startText: "🚐 Treffpunkt Rauenberg, 3:45 Uhr. Alle da? Operation Blindflug beginnt 🤫",
+  },
+  {
+    id: "hinflug", title: "Hinflug 9:05", icon: "✈️", tz: "Europe/Berlin",
+    start: "2026-12-10T09:05:00+01:00", end: "2026-12-10T11:00:00+01:00", loc: "stadt", pause: true,
+    startText: "✈️ Abflug! Handys in den Flugmodus. Wir sehen uns nach der Landung 🛬",
+  },
+  {
     id: "ankunft", title: "Ankunft & Transfer ins Hotel", icon: "✈️",
     start: "2026-12-10T12:00:00+02:00", end: "2026-12-10T14:00:00+02:00", loc: "stadt", pause: true,
     startText: "✈️ Willkommen in Riga! Ab 14 Uhr läuft der Automat. Sveiki! 🇱🇻",
