@@ -1300,7 +1300,7 @@ $("#alarm-test").onclick = () => fireAlarm(Date.now(), true);
 const RESET_CODE = "1012"; // hier ändern, wenn ihr einen anderen Code wollt
 const SEEN_RESET = "riga-reset";
 // Feste Mitspieler: werden beim Zurücksetzen mit 0 Punkten neu angelegt
-const PRESET_PLAYERS = ["Kevin", "Philipp", "Julian", "Steven", "Patrick"];
+const PRESET_PLAYERS = ["Kevin", "Philipp", "Julian", "Steven", "Sven", "Patrick"];
 // Einmaliger Neustart: Ändert sich dieser Wert, setzt das erste Gerät, das die App öffnet, alles zurück
 const SEED_VERSION = "2026-12-06";
 const freshPlayer = (name) => ({ name, points: 0, secrets: [], titles: [] });
