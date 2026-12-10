@@ -1044,6 +1044,10 @@ $("#trial-form").addEventListener("submit", async (e) => {
   const charge = $("#trial-charge").value.trim();
   if (!accusedId || !charge) return toast("Wen und warum?");
   if (trials.some((t) => t.status === "open" && t.byId === meId)) return toast("Du hast schon eine offene Anklage");
+  // Regel: Niemand darf zweimal hintereinander anklagen, dazwischen muss jemand anderes
+  const lastSnap = await getDocs(query(collection(db, "trials"), orderBy("at", "desc"), limit(1)));
+  const last = lastSnap.docs[0]?.data();
+  if (last && last.byId === meId) return toast("Du hast die letzte Anklage erhoben. Erst muss jemand anderes anklagen ⚖️");
   await addDoc(collection(db, "trials"), {
     byId: meId, byName: me.name, accusedId, accusedName: nameOf(accusedId), charge, votes: {}, status: "open", at: Date.now(),
   });
@@ -1056,6 +1060,10 @@ $("#trial-form").addEventListener("submit", async (e) => {
 const jurors = (t) => boardDocs.filter((p) => p.id !== t.accusedId && p.id !== t.byId);
 
 function renderGericht() {
+  // Hinweis, wenn man selbst als Letzter angeklagt hat
+  const lastByMe = trials[0] && trials[0].byId === meId;
+  $("#trial-submit").disabled = !!lastByMe;
+  $("#trial-wait").classList.toggle("hidden", !lastByMe);
   const open = trials.filter((t) => t.status === "open");
   const box = $("#trial-open");
   box.innerHTML = "";

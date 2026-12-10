@@ -116,9 +116,10 @@
             <select id="trial-accused" required></select>
             <div class="chips quick" id="trial-quick"></div>
             <input id="trial-charge" placeholder="Vorwurf, z. B. „hat Englisch geredet“" maxlength="120" autocomplete="off" required>
-            <button class="btn primary wide" type="submit">Anklagen</button>
+            <button class="btn primary wide" type="submit" id="trial-submit">Anklagen</button>
+            <p id="trial-wait" class="muted small hidden">Du hast die letzte Anklage erhoben. Erst muss jemand anderes anklagen, dann bist du wieder dran.</p>
           </form>
-          <p class="muted small">Die anderen stimmen ab. Schuldig: Angeklagter −1 Punkt und Strafshot. Freispruch: Ankläger −1 Punkt und Strafshot. Bei Gleichstand: Freispruch.</p>
+          <p class="muted small">Die anderen stimmen ab. Schuldig: Angeklagter −1 Punkt und Strafshot. Freispruch: Ankläger −1 Punkt und Strafshot. Bei Gleichstand: Freispruch. Niemand darf zweimal hintereinander anklagen.</p>
         </div>
         <div id="trial-open"></div>
         <h2 class="sub">Letzte Urteile</h2>
