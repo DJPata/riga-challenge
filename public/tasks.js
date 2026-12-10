@@ -455,30 +455,30 @@ export const SCHEDULE = [
     startText: "🎄 Weihnachtsmarkt Domplatz! Jetzt kommen die Markt-Aufgaben. Wer zuerst „Last Christmas“ hört, gibt einen aus 🎶",
   },
   {
-    id: "husky", title: "Husky-Tour", icon: "🐺", surprise: true, teaserTitle: "Überraschung", teaserIcon: "🌲",
-    start: "2026-12-11T08:30:00+02:00", end: "2026-12-11T13:00:00+02:00", loc: "husky",
+    id: "fruehstueck", title: "Frühstück", icon: "🥐",
+    start: "2026-12-11T10:00:00+02:00", end: "2026-12-11T11:00:00+02:00", loc: "essen",
+    teasers: [{ min: -30, text: "🥐 In 30 Minuten gibt's Frühstück (10 Uhr)! Raus aus den Federn, Kopfschmerztablette optional 😅" }],
+    startText: "🥐 Frühstück! Essen-Aufgaben sind freigeschaltet. Stärkt euch, um 13:15 werdet ihr abgeholt 🤫",
+  },
+  {
+    id: "husky", title: "Husky-Tour", icon: "🐺", surprise: true, teaserTitle: "Abholung 13:15 – Überraschung", teaserIcon: "🌲",
+    start: "2026-12-11T13:15:00+02:00", end: "2026-12-11T17:00:00+02:00", loc: "husky",
     teasers: [
-      { min: -660, text: "🤫 Morgen um 8:30 geht's los. Mehr wird nicht verraten. Nur so viel: Mütze, Handschuhe, warme Schuhe. Und heute nicht zu spät ins Bett 😉" },
-      { min: -60, text: "🌲 In 1 Stunde: Die Überraschung! Zieht alles an, was warm ist. Kaffee rein und los!" },
+      { min: -975, text: "🤫 Morgen: 10 Uhr Frühstück, um 13:15 werdet ihr abgeholt. Mehr wird nicht verraten. Nur so viel: Mütze, Handschuhe, warme Schuhe!" },
+      { min: -60, text: "🌲 In 1 Stunde (13:15) werdet ihr abgeholt! Zieht alles an, was warm ist." },
     ],
     startText: "🐺 ÜBERRASCHUNG: HUSKY-TOUR! Die Outdoor-Aufgaben sind freigeschaltet, plus geheime Husky-Aufgaben. Mush! 🛷",
   },
   {
-    id: "mittag", title: "Mittagessen", icon: "🍽️",
-    start: "2026-12-11T13:30:00+02:00", end: "2026-12-11T15:00:00+02:00", loc: "essen",
-    startText: "🍽️ Mittagessen! Restaurant-Aufgaben sind freigeschaltet. Labu apetīti!",
-  },
-  {
     id: "zentralmarkt", title: "Riga Zentralmarkt", icon: "🐟",
-    start: "2026-12-11T15:30:00+02:00", end: "2026-12-11T17:30:00+02:00", loc: "zentralmarkt",
-    teasers: [{ min: -60, text: "🐟 In 1 Stunde: Zeppelinhallen, Räucherfisch und Dinge, die ihr nicht aussprechen könnt. Bereit für den Zentralmarkt?" }],
+    start: "2026-12-11T17:00:00+02:00", end: "2026-12-11T18:30:00+02:00", loc: "zentralmarkt",
     startText: "🐟 Zentralmarkt! Markt-Aufgaben sind freigeschaltet. Mutig probieren gibt Punkte.",
   },
   {
     id: "bars-fr", title: "Bars & Kneipen", icon: "🍺",
     start: "2026-12-11T19:00:00+02:00", end: "2026-12-12T03:00:00+02:00", loc: "bar",
-    teasers: [{ min: -60, text: "🍺 In 1 Stunde startet die Kneipentour! Rundenkasse bereithalten, Black Balsam wartet 😈" }],
-    startText: "🍺 Kneipentour! Bar-Aufgaben sind freigeschaltet. Als Erstes: Wer zahlt die erste Runde? → Kasse",
+    teasers: [{ min: -60, text: "🍺 In 1 Stunde startet die Kneipentour! Wer holt die erste Runde? Black Balsam wartet 😈" }],
+    startText: "🍺 Kneipentour! Bar-Aufgaben sind freigeschaltet. Wer als Erstes Bier holt, steht im Bier-Tab 🍺",
   },
   {
     id: "freizeit", title: "Freizeit", icon: "🎲",

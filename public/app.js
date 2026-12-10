@@ -944,7 +944,7 @@ function updateLoc() {
   renderWhere();
 }
 // Zeitplan für den Server ablegen (Push für Teaser und Alarm-Pausen)
-const SCHEDULE_REV = 2026121002; // bei jeder Zeitplan-Änderung erhöhen
+const SCHEDULE_REV = 2026121003; // bei jeder Zeitplan-Änderung erhöhen
 async function publishSchedule() {
   const cfg = {
     messages: SCHED_MSGS,
