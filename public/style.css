@@ -298,3 +298,11 @@ select { width: 100%; background: var(--surface-2); border: 1px solid var(--line
 .btn.pick { background: var(--surface-2); border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
 .locked-note { margin: 4px 0; padding: 12px 14px; border: 1px dashed var(--gold); border-radius: 12px; color: var(--gold); font-weight: 700; font-size: .9rem; }
 #poll-reveal:disabled { opacity: .5; }
+
+/* iPhone: Leiste unten ausblenden, solange getippt wird (sonst hängt sie mit der Tastatur mitten im Bild) */
+body.typing .tabbar { display: none; }
+body.typing .chat-form { bottom: 0; }
+/* iPhone: oben unter der Uhr/Statusleiste nichts durchscrollen lassen */
+.screen { padding-top: calc(16px + env(safe-area-inset-top)); }
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 40; pointer-events: none; }
+.tabbar { transform: translateZ(0); }

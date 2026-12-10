@@ -1563,6 +1563,19 @@ function watchReset() {
   });
 }
 
+// iPhone: Beim Tippen (Tastatur offen) die Leiste unten ausblenden, danach wieder an die richtige Stelle
+const isField = (el) => el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+document.addEventListener("focusin", (e) => { if (isField(e.target)) document.body.classList.add("typing"); });
+document.addEventListener("focusout", (e) => {
+  if (!isField(e.target)) return;
+  setTimeout(() => {
+    if (!isField(document.activeElement)) {
+      document.body.classList.remove("typing");
+      window.scrollTo(window.scrollX, window.scrollY); // iOS setzt feste Leisten danach wieder richtig
+    }
+  }, 150);
+});
+
 // ---------- Tabs ----------
 document.querySelectorAll(".tabbar button").forEach((b) =>
   b.addEventListener("click", () => {
