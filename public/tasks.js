@@ -438,6 +438,12 @@ export const SCHEDULE = [
     startText: "✈️ Willkommen in Riga! Ab 14 Uhr läuft der Automat. Sveiki! 🇱🇻",
   },
   {
+    // Nur Meldung + Programmpunkt, ändert keine Aufgaben (msgOnly). Der eigentliche Neustart steht in app.js (OFFICIAL_START).
+    id: "spielstart", title: "Offizieller Spielstart", icon: "🏁", msgOnly: true,
+    start: "2026-12-10T13:30:00+02:00", end: "2026-12-10T13:31:00+02:00", loc: "stadt",
+    teasers: [{ min: 1, text: "🏁 Das Spiel läuft offiziell! Alle Punkte stehen auf 0. Ab jetzt zählt jede Aufgabe. Viel Glück und Priekā! 🍻" }],
+  },
+  {
     id: "altstadt", title: "Altstadt erkunden", icon: "🏰",
     start: "2026-12-10T14:30:00+02:00", end: "2026-12-10T18:00:00+02:00", loc: "stadt",
     startText: "🏰 Altstadt! Stadt- und Lettland-Aufgaben sind freigeschaltet. Sucht die Katzen auf dem Katzenhaus 🐈‍⬛",

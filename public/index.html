@@ -44,6 +44,7 @@
   <main>
     <!-- Rad -->
     <div id="tab-wheel" class="tab">
+      <div id="probe-banner" class="test-banner hidden"></div>
       <div id="sim-banner" class="test-banner hidden"></div>
       <div id="test-banner" class="test-banner hidden">🧪 Testrunde bis So, 8.11., 22:00 Uhr · Pflicht-Alarm ist an</div>
       <div id="alarm-card" class="alarm-card hidden"><span id="alarm-label"></span></div>
@@ -265,9 +266,9 @@
       </div>
       <h2>Verlauf</h2>
       <ul id="feed" class="feed"></ul>
-      <details class="admin">
-        <summary>Admin</summary>
-        <button class="btn" id="switch-player">Spieler wechseln</button>
+      <button class="btn" id="switch-player" style="margin-top: 8px">Spieler wechseln</button>
+      <details class="admin hidden" id="admin-box">
+        <summary>Admin (nur Patrick)</summary>
         <button class="btn" id="test-mode">Testmodus: aus</button>
         <button class="btn" id="alarm-toggle">Pflicht-Alarm: aus</button>
         <button class="btn" id="alarm-test">Alarm testen (nur hier)</button>

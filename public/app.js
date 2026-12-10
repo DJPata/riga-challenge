@@ -26,7 +26,8 @@ let testMode = false;         // im Admin-Bereich umschaltbar: keine Wartezeit
 // ---------- Zeitplan ----------
 // Während der Reise bestimmt der Zeitplan, welche Aufgaben kommen. Vorher wählt man den Ort selbst (zum Testen).
 const T = (iso) => new Date(iso).getTime();
-const EVENTS = SCHEDULE.map((e) => ({ ...e, s: T(e.start), e: T(e.end) }));
+const ALL_EVENTS = SCHEDULE.map((e) => ({ ...e, s: T(e.start), e: T(e.end) }));
+const EVENTS = ALL_EVENTS.filter((e) => !e.msgOnly); // msgOnly: nur Meldung, kein Ort
 const TRIP_START = T(TRIP.start);
 const TRIP_END = T(TRIP.end);
 // Zeit-Simulation zum Testen (Admin → Zeitplan testen), wirkt nur auf diesem Handy und nur auf Ort/Programm
@@ -230,6 +231,30 @@ $("#join-form").addEventListener("submit", async (e) => {
   enter(id);
 });
 
+// ---------- Admin: nur Patricks Handy ----------
+// Das erste Gerät, das sich als Patrick anmeldet, wird Admin-Gerät (gespeichert in game/admin).
+const ADMIN_PLAYER = "patrick";
+let deviceId = null;
+try {
+  deviceId = localStorage.getItem("riga-device") || Math.random().toString(36).slice(2) + Date.now().toString(36);
+  localStorage.setItem("riga-device", deviceId);
+} catch {}
+let isAdmin = false;
+async function checkAdmin() {
+  isAdmin = false;
+  if (meId === ADMIN_PLAYER && deviceId) {
+    try {
+      await runTransaction(db, async (tx) => {
+        const ref = doc(db, "game", "admin");
+        const d = (await tx.get(ref)).data() || {};
+        if (!d.deviceId) tx.set(ref, { deviceId, at: Date.now() });
+        isAdmin = !d.deviceId || d.deviceId === deviceId;
+      });
+    } catch {}
+  }
+  $("#admin-box").classList.toggle("hidden", !isAdmin);
+}
+
 function enter(id) {
   meId = id;
   localStorage.setItem("riga-player", id);
@@ -239,6 +264,7 @@ function enter(id) {
   resetReels();
   listenGame();
   startTicker();
+  checkAdmin();
   setTimeout(() => registerPush(false), 2500);
 }
 
@@ -883,7 +909,7 @@ function checkAlarm() {
 
 // ---------- Zeitplan-Meldungen (Teaser 1 h vorher, Start) ----------
 // Der Server schickt dazu Push-Nachrichten. Hier: Chat-Meldung und Hinweis, falls die App offen ist.
-const SCHED_MSGS = EVENTS.flatMap((e) => [
+const SCHED_MSGS = ALL_EVENTS.flatMap((e) => [
   ...(e.teasers || []).map((t, i) => ({ id: `${e.id}-t${i}`, at: e.s + t.min * MIN, title: e.surprise ? `${e.teaserIcon || "❓"} ${e.teaserTitle || "Überraschung"}` : `${e.icon} ${e.title}`, text: t.text })),
   ...(e.startText ? [{ id: `${e.id}-start`, at: e.s, title: `${e.icon} ${e.title}`, text: e.startText }] : []),
 ]);
@@ -909,7 +935,7 @@ function updateLoc() {
   renderWhere();
 }
 // Zeitplan für den Server ablegen (Push für Teaser und Alarm-Pausen)
-const SCHEDULE_REV = 20261210; // bei jeder Zeitplan-Änderung erhöhen
+const SCHEDULE_REV = 2026121002; // bei jeder Zeitplan-Änderung erhöhen
 async function publishSchedule() {
   const cfg = {
     messages: SCHED_MSGS,
@@ -930,7 +956,7 @@ async function publishSchedule() {
 function renderProgram() {
   const t = nowS();
   let lastDay = "";
-  $("#program").innerHTML = EVENTS.map((e) => {
+  $("#program").innerHTML = ALL_EVENTS.map((e) => {
     const day = new Date(e.s).toLocaleDateString("de-DE", { timeZone: "Europe/Riga", weekday: "long", day: "2-digit", month: "2-digit" });
     const head = day !== lastDay ? `<li class="day">${day}</li>` : "";
     lastDay = day;
@@ -968,6 +994,10 @@ function updateSimBanner() {
 // ---------- Sekundentakt: Countdown, Wartezeit, Ablauf ----------
 function tick() {
   if (!me) return;
+  checkOfficialStart();
+  const pre = Date.now() < OFFICIAL_START;
+  $("#probe-banner").classList.toggle("hidden", !pre);
+  if (pre) $("#probe-banner").textContent = `🧪 Probelauf · Offizieller Start um 13:30 Uhr (Riga) in ${mmss(OFFICIAL_START - Date.now())}. Dann wird alles auf 0 gesetzt.`;
   const cur = me.current;
   if (cur) {
     const left = cur.deadline - Date.now();
@@ -1365,8 +1395,8 @@ function switchPlayer() {
   location.reload();
 }
 $("#switch-player").onclick = switchPlayer;
-$("#test-mode").onclick = () => setDoc(doc(db, "game", "settings"), { testMode: !testMode }, { merge: true });
-$("#alarm-toggle").onclick = () => setDoc(doc(db, "game", "settings"), { alarm: !alarmSetting }, { merge: true });
+$("#test-mode").onclick = () => isAdmin && setDoc(doc(db, "game", "settings"), { testMode: !testMode }, { merge: true });
+$("#alarm-toggle").onclick = () => isAdmin && setDoc(doc(db, "game", "settings"), { alarm: !alarmSetting }, { merge: true });
 $("#alarm-test").onclick = () => fireAlarm(Date.now(), true);
 
 // ---------- Alles zurücksetzen (mit Code) ----------
@@ -1390,6 +1420,45 @@ async function ensurePresetPlayers() {
       if (!(await getDoc(ref)).exists()) await setDoc(ref, freshPlayer(n));
     }
   } catch {}
+}
+
+// ---------- Offizieller Spielstart ----------
+// Um diese Zeit setzt das erste offene Handy einmalig alles auf 0, ohne jemanden abzumelden.
+const OFFICIAL_START = new Date("2026-12-10T13:30:00+02:00").getTime();
+let metaCache = {};
+let officialStarting = false;
+async function softReset() {
+  // Spieler bleiben angemeldet: feste Spieler werden überschrieben statt gelöscht
+  const ps = await getDocs(collection(db, "players"));
+  const keep = new Set(PRESET_PLAYERS.map(slug));
+  const b1 = writeBatch(db);
+  ps.docs.forEach((d) => { if (!keep.has(d.id)) b1.delete(d.ref); });
+  PRESET_PLAYERS.forEach((n) => b1.set(doc(db, "players", slug(n)), freshPlayer(n)));
+  ["state", "imposter"].forEach((d) => b1.delete(doc(db, "game", d)));
+  b1.set(doc(db, "game", "settings"), { testMode: false, alarm: false });
+  await b1.commit();
+  for (const c of ["log", "chat", "trials", "polls", "rounds"]) await deleteAllIn(c);
+}
+async function checkOfficialStart() {
+  if (officialStarting || Date.now() < OFFICIAL_START || metaCache.officialStart === OFFICIAL_START) return;
+  officialStarting = true;
+  let mine = false;
+  try {
+    await runTransaction(db, async (tx) => {
+      const ref = doc(db, "game", "meta");
+      const d = (await tx.get(ref)).data() || {};
+      if (d.officialStart === OFFICIAL_START) return;
+      tx.set(ref, { ...d, officialStart: OFFICIAL_START });
+      mine = true;
+    });
+    if (mine) {
+      await softReset();
+      await chatSystem("🏁 OFFIZIELLER SPIELSTART! Alle Punkte stehen auf 0. Ab jetzt zählt jede Aufgabe. Priekā! 🍻", "sched");
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  officialStarting = false;
 }
 
 // Alles löschen (so lange, bis nichts mehr übrig ist) und die festen Spieler mit 0 Punkten anlegen
@@ -1451,6 +1520,7 @@ async function deleteAllIn(colName) {
 
 $("#reset-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!isAdmin) return toast("Nur Patrick kann zurücksetzen");
   const code = $("#reset-code").value.trim();
   if (code !== RESET_CODE) return toast("Falscher Code");
   $("#reset").disabled = true;
@@ -1477,6 +1547,7 @@ $("#reset-form").addEventListener("submit", async (e) => {
 // Andere Geräte: bei einem Reset abmelden und neu laden
 function watchReset() {
   onSnapshot(doc(db, "game", "meta"), (s) => {
+    metaCache = s.exists() ? s.data() : {};
     const id = s.exists() ? String(s.data().resetId) : null;
     if (!id) return;
     const seen = localStorage.getItem(SEEN_RESET);
