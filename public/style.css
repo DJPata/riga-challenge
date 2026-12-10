@@ -306,3 +306,10 @@ body.typing .chat-form { bottom: 0; }
 .screen { padding-top: calc(16px + env(safe-area-inset-top)); }
 body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 40; pointer-events: none; }
 .tabbar { transform: translateZ(0); }
+
+/* Bestätigung 👍/👎 */
+.claim { border-color: var(--gold); }
+.claim-head { font-size: .9rem; color: var(--gold); }
+.claim-text { margin: 8px 0; font-weight: 700; }
+.claim-count { font-size: .8rem; color: var(--muted); margin-bottom: 8px; }
+.claim-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

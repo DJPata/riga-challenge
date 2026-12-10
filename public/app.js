@@ -329,6 +329,11 @@ function listenGame() {
       $("#test-mode").textContent = testMode ? "Testmodus: AN (keine Wartezeit)" : "Testmodus: aus";
       tick();
     }),
+    onSnapshot(query(collection(db, "claims"), orderBy("at", "desc"), limit(40)), (s) => {
+      claims = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => c.status === "open").sort((a, b) => a.at - b.at);
+      renderClaims();
+      checkClaims();
+    }),
     onSnapshot(query(collection(db, "trials"), orderBy("at", "desc"), limit(30)), (s) => {
       trials = s.docs.map((d) => ({ id: d.id, ...d.data() }));
       renderGericht();
@@ -770,6 +775,10 @@ async function resolveCurrent(res) {
     expired: `hat die Zeit verpennt ⏰ (${penalty()}!)`,
   }[res];
   try {
+    if (res === "done" || res === "half") {
+      await createClaim({ kind: "task", text: cur.text, cat: cur.cat, icon: cur.icon, res, pts }, { current: null });
+      return;
+    }
     await updateDoc(doc(db, "players", meId), { points: increment(pts), current: null });
     await log({ who: me.name, text: `${label}: ${cur.text}`, points: pts });
     const sign = pts > 0 ? `+${pts}` : `${pts}`;
@@ -1009,6 +1018,7 @@ function tick() {
   }
   checkAlarm();
   checkSchedule();
+  if (Math.floor(Date.now() / 1000) % 20 === 0) { checkClaims(); renderClaims(); }
   updateLoc();
   const st = slotState();
   $("#pull").disabled = !st.ok || spinning;
@@ -1049,7 +1059,11 @@ function renderSecrets() {
 async function resolveSecret(m, success) {
   const ref = doc(db, "players", meId);
   const remaining = (me.secrets || []).filter((s) => s.id !== m.id);
-  const pts = success ? m.lvl : 0;
+  const pts = success ? m.lvl * (m.mult || 1) : 0;
+  if (success) {
+    await createClaim({ kind: "secret", text: m.text, cat: m.cat, icon: "🤫", res: "done", pts }, { secrets: remaining });
+    return;
+  }
   await updateDoc(ref, { secrets: remaining, points: increment(pts) });
   await log({
     who: me.name,
@@ -1062,6 +1076,103 @@ async function resolveSecret(m, success) {
       : `🤫❌ ${me.name} wurde bei der Geheimmission erwischt: „${m.text}“`,
     success ? "ok" : "fail"
   );
+}
+
+// ---------- Bestätigung: andere geben 👍 / 👎, erst dann gibt es Punkte ----------
+const CLAIM_MINUTES = 30;
+let claims = [];
+const claimNeed = () => Math.floor(Math.max(1, Math.max(boardDocs.length, PRESET_PLAYERS.length) - 1) / 2) + 1; // Mehrheit der anderen (6 Spieler → 3 von 5)
+async function createClaim(c, playerUpdate) {
+  await updateDoc(doc(db, "players", meId), playerUpdate);
+  await addDoc(collection(db, "claims"), { ...c, byId: meId, byName: me.name, votes: {}, status: "open", at: Date.now() });
+  const what = c.kind === "secret" ? "eine Geheimmission erfüllt" : c.res === "half" ? "die Aufgabe halb geschafft" : "die Aufgabe geschafft";
+  await log({ who: me.name, text: `meldet: ${what} „${c.text}“ (wartet auf 👍)` });
+  await chatSystem(`🗳️ ${me.name} sagt, er hat ${what} (+${c.pts}): „${c.text}“ – stimmt das? Bitte im Aufgabe-Tab 👍 oder 👎 geben!`, "half");
+  toast("Gemeldet! Jetzt müssen die anderen 👍 geben.");
+}
+async function voteClaim(id, v) {
+  await sendVote(doc(db, "claims", id), v, "open");
+  checkClaims();
+}
+// Entscheidet offene Meldungen: Mehrheit 👍 / 👎, oder nach 30 min die abgegebenen Stimmen
+async function finishClaim(id) {
+  const ref = doc(db, "claims", id);
+  let out = null;
+  try {
+    out = await runTransaction(db, async (tx) => {
+      const c = (await tx.get(ref)).data();
+      if (!c || c.status !== "open") return null;
+      const vals = Object.values(c.votes || {});
+      const up = vals.filter((x) => x === "up").length, down = vals.length - up;
+      const need = claimNeed();
+      const old = Date.now() - c.at > CLAIM_MINUTES * MIN;
+      let status = null;
+      if (up >= need) status = "approved";
+      else if (down >= need) status = "rejected";
+      else if (old) status = up >= down ? "approved" : "rejected";
+      if (!status) return null;
+      tx.update(ref, { status });
+      if (status === "approved") tx.update(doc(db, "players", c.byId), { points: increment(c.pts) });
+      return { ...c, status, up, down };
+    });
+  } catch { return; }
+  if (!out) return;
+  const ok = out.status === "approved";
+  await addDoc(collection(db, "log"), {
+    byId: out.byId, who: out.byName,
+    text: ok ? `bestätigt ✅ (${out.up}👍/${out.down}👎): ${out.text}` : `abgelehnt 👎 (${out.up}👍/${out.down}👎): ${out.text}`,
+    points: ok ? out.pts : 0, at: serverTimestamp(),
+  });
+  await chatSystem(ok
+    ? `✅ Bestätigt (${out.up}👍/${out.down}👎): ${out.byName} bekommt +${out.pts} für „${out.text}“`
+    : `👎 Abgelehnt (${out.up}👍/${out.down}👎): ${out.byName} bekommt keine Punkte für „${out.text}“`, ok ? "ok" : "fail");
+}
+let claimChecking = false;
+async function checkClaims() {
+  if (claimChecking || !claims.length) return;
+  claimChecking = true;
+  try {
+    const need = claimNeed();
+    for (const c of claims) {
+      if (c.status !== "open") continue;
+      const vals = Object.values(c.votes || {});
+      const up = vals.filter((x) => x === "up").length;
+      if (up >= need || vals.length - up >= need || Date.now() - c.at > CLAIM_MINUTES * MIN) await finishClaim(c.id);
+    }
+  } finally { claimChecking = false; }
+}
+function renderClaims() {
+  const box = $("#claims");
+  if (!box) return;
+  box.innerHTML = "";
+  const open = claims.filter((c) => c.status === "open");
+  for (const c of open) {
+    const vals = Object.values(c.votes || {});
+    const up = vals.filter((x) => x === "up").length, down = vals.length - up;
+    const card = document.createElement("div");
+    card.className = "card claim";
+    const mine = c.byId === meId;
+    const voted = (c.votes || {})[meId];
+    const left = Math.max(0, Math.ceil((c.at + CLAIM_MINUTES * MIN - Date.now()) / MIN));
+    card.innerHTML = `<div class="claim-head">🗳️ <b class="n"></b> meldet ${c.kind === "secret" ? "Geheimmission erfüllt" : c.res === "half" ? "halb geschafft" : "geschafft"} · +${c.pts} P.</div>
+      <p class="claim-text"></p>
+      <div class="claim-count">${up} 👍 · ${down} 👎 · ${claimNeed()} nötig · noch ${left} min</div>`;
+    card.querySelector(".n").textContent = c.byName;
+    card.querySelector(".claim-text").textContent = `${c.icon || ""} ${c.text}`;
+    if (mine) card.appendChild(lockedNote("⏳ Wartet auf Bestätigung der anderen"));
+    else if (voted) card.appendChild(lockedNote(voted === "up" ? "Du hast 👍 gegeben 🔒" : "Du hast 👎 gegeben 🔒"));
+    else {
+      const row = document.createElement("div");
+      row.className = "claim-btns";
+      const y = document.createElement("button"); y.className = "btn primary"; y.textContent = "👍 Stimmt";
+      const n = document.createElement("button"); n.className = "btn danger"; n.textContent = "👎 Stimmt nicht";
+      y.onclick = () => { y.disabled = n.disabled = true; voteClaim(c.id, "up"); };
+      n.onclick = () => { y.disabled = n.disabled = true; voteClaim(c.id, "down"); };
+      row.append(y, n);
+      card.appendChild(row);
+    }
+    box.appendChild(card);
+  }
 }
 
 // ---------- Gemeinsame Helfer ----------
@@ -1437,7 +1548,7 @@ async function softReset() {
   ["state", "imposter"].forEach((d) => b1.delete(doc(db, "game", d)));
   b1.set(doc(db, "game", "settings"), { testMode: false, alarm: false });
   await b1.commit();
-  for (const c of ["log", "chat", "trials", "polls", "rounds"]) await deleteAllIn(c);
+  for (const c of ["log", "chat", "trials", "polls", "rounds", "claims"]) await deleteAllIn(c);
 }
 async function checkOfficialStart() {
   if (officialStarting || Date.now() < OFFICIAL_START || metaCache.officialStart === OFFICIAL_START) return;
@@ -1465,7 +1576,7 @@ async function checkOfficialStart() {
 async function wipeAndSeed() {
   for (let round = 0; round < 3; round++) {
     let left = 0;
-    for (const c of ["players", "log", "chat", "trials", "polls", "rounds"]) left += await deleteAllIn(c);
+    for (const c of ["players", "log", "chat", "trials", "polls", "rounds", "claims"]) left += await deleteAllIn(c);
     const b = writeBatch(db);
     ["state", "imposter", "settings"].forEach((d) => b.delete(doc(db, "game", d)));
     await b.commit();
