@@ -291,6 +291,12 @@ function listenGame() {
     onSnapshot(doc(db, "game", "settings"), (s) => {
       testMode = !!(s.exists() && s.data().testMode);
       alarmSetting = !!(s.exists() && s.data().alarm);
+      // Ab 3 Tage vor der Reise regelt der Reiseplan die Alarme (inkl. Pausen bei Treffpunkt und Flug).
+      // Ein vom Testen noch eingeschalteter Admin-Schalter würde sonst Alarme vor dem Abflug auslösen.
+      if (alarmSetting && Date.now() > TRIP_START - 3 * 24 * 60 * MIN && Date.now() < TRIP_END) {
+        alarmSetting = false;
+        setDoc(doc(db, "game", "settings"), { alarm: false }, { merge: true }).catch(() => {});
+      }
       $("#alarm-toggle").textContent = alarmSetting
         ? "Pflicht-Alarm: AN"
         : inTestRound() ? "Pflicht-Alarm: AN (Testrunde)" : "Pflicht-Alarm: aus";
@@ -766,7 +772,9 @@ const TEST_ROUND_END = new Date("2026-11-08T22:00:00+01:00").getTime();
 const inTestRound = () => Date.now() < TEST_ROUND_END;
 // Alarme laufen: während der Reise automatisch, sonst in der Testrunde oder wenn im Admin eingeschaltet.
 // Pausiert bei Programmpunkten mit pause (Anreise, Abflug).
-const alarmOnAt = (t) => (alarmSetting || t < TEST_ROUND_END || inTrip(t)) && !EVENTS.some((e) => e.pause && t >= e.s && t < e.e);
+const alarmOnAt = (t) =>
+  (inTrip(t) || ((alarmSetting || t < TEST_ROUND_END) && !(t > TRIP_START - 3 * 24 * 60 * MIN && t < TRIP_END))) &&
+  !EVENTS.some((e) => e.pause && t >= e.s && t < e.e);
 const alarmEnabled = () => alarmSetting || inTestRound() || inTrip(Date.now());
 
 // Zufällige, aber auf allen Handys gleiche Alarmzeit innerhalb einer Stunde
@@ -901,6 +909,7 @@ function updateLoc() {
   renderWhere();
 }
 // Zeitplan für den Server ablegen (Push für Teaser und Alarm-Pausen)
+const SCHEDULE_REV = 20261210; // bei jeder Zeitplan-Änderung erhöhen
 async function publishSchedule() {
   const cfg = {
     messages: SCHED_MSGS,
@@ -910,7 +919,10 @@ async function publishSchedule() {
   const version = JSON.stringify(cfg).length + ":" + SCHED_MSGS.map((m) => m.id + m.at).join("|").length + ":" + JSON.stringify(cfg).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   try {
     const cur = await getDoc(doc(db, "game", "schedule"));
-    if (!cur.exists() || cur.data().version !== version) await setDoc(doc(db, "game", "schedule"), { ...cfg, version });
+    const d = cur.exists() ? cur.data() : {};
+    // Nur eine neuere App-Version darf den Zeitplan ersetzen (alte Handys überschreiben ihn sonst mit altem Stand)
+    if ((d.rev || 0) > SCHEDULE_REV) return;
+    if (d.version !== version || (d.rev || 0) < SCHEDULE_REV) await setDoc(doc(db, "game", "schedule"), { ...cfg, version, rev: SCHEDULE_REV });
   } catch {}
 }
 
