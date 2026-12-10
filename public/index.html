@@ -214,21 +214,18 @@
 
     <!-- Rundenkasse -->
     <div id="tab-kasse" class="tab hidden">
-      <h2>Rundenkasse</h2>
+      <h2>Bierrunden</h2>
       <div class="card next-card">
-        <p class="eyebrow">Als Nächstes zahlt</p>
+        <p class="eyebrow">Als Nächstes holt Bier</p>
         <p id="kasse-next" class="next-name">–</p>
       </div>
       <form id="kasse-form" class="card">
-        <p class="eyebrow">🍺 Runde bezahlt</p>
-        <div class="kasse-row">
-          <input id="kasse-amount" type="text" inputmode="decimal" placeholder="Betrag € (optional)" autocomplete="off">
-          <input id="kasse-note" placeholder="Wo? (optional)" maxlength="40" autocomplete="off">
-        </div>
-        <button class="btn primary wide" type="submit">🍺 Ich hab eine Runde bezahlt</button>
+        <p class="eyebrow">🍺 Bier geholt für …</p>
+        <div id="beer-pick" class="chips beer-pick"></div>
+        <button id="beer-submit" class="btn primary wide" type="submit" disabled>Erst auswählen, für wen</button>
       </form>
       <table class="kasse-table">
-        <thead><tr><th>Spieler</th><th>Runden</th><th>Summe</th></tr></thead>
+        <thead><tr><th>Spieler</th><th>Geholt</th><th>Getrunken</th></tr></thead>
         <tbody id="kasse-stats"></tbody>
       </table>
       <h2 class="sub">Verlauf</h2>
@@ -277,7 +274,7 @@
           <select id="sim-select"></select>
         </label>
         <div class="reset-box">
-          <p class="muted small">Alles zurücksetzen: setzt alle Punkte auf 0 und löscht Aufgaben, Chat, Verlauf, Gericht, Umfragen, Rundenkasse und Imposter-Runden. Kevin, Philipp, Julian, Steven, Sven und Patrick bleiben als Spieler. Alle Geräte werden abgemeldet.</p>
+          <p class="muted small">Alles zurücksetzen: setzt alle Punkte auf 0 und löscht Aufgaben, Chat, Verlauf, Gericht, Umfragen, Bierrunden und Imposter-Runden. Kevin, Philipp, Julian, Steven, Sven und Patrick bleiben als Spieler. Alle Geräte werden abgemeldet.</p>
           <form id="reset-form" class="reset-form">
             <input id="reset-code" placeholder="Reset-Code" inputmode="numeric" autocomplete="off">
             <button class="btn danger" type="submit" id="reset">Zurücksetzen</button>
@@ -291,7 +288,7 @@
   <nav class="tabbar">
     <button data-tab="wheel" class="active">🎰<span>Aufgabe</span></button>
     <button data-tab="spiele">🎲<span>Spiele</span></button>
-    <button data-tab="kasse">🍺<span>Kasse</span></button>
+    <button data-tab="kasse">🍺<span>Bier</span></button>
     <button data-tab="chat">💬<span>Chat</span><i class="badge hidden" id="chat-badge"></i></button>
     <button data-tab="board">🏆<span>Punkte</span></button>
   </nav>

@@ -1424,32 +1424,56 @@ function renderTitles() {
     : '<li class="muted small">Noch keine Titel. Spiele → Wer würde?</li>';
 }
 
-// ---------- Rundenkasse ----------
+// ---------- Bierrunden: wer holt, wer hat wie viel getrunken ----------
 let rounds = [];
-const euro = (n) => n.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+let beerSel = new Set(); // ausgewählte Trinker (leer = noch nichts gewählt)
 function kasseStats() {
-  return boardDocs.map((p) => {
-    const mine = rounds.filter((r) => r.byId === p.id);
-    return { id: p.id, name: p.name, count: mine.length, sum: mine.reduce((a, r) => a + (r.amount || 0), 0) };
-  });
+  return boardDocs.map((p) => ({
+    id: p.id, name: p.name,
+    fetched: rounds.filter((r) => r.byId === p.id).length,
+    beers: rounds.reduce((a, r) => a + ((r.for || []).includes(p.id) ? 1 : 0), 0),
+  }));
 }
 function nextPayer() {
   const st = kasseStats();
   if (!st.length) return null;
-  return st.sort((a, b) => a.count - b.count || a.sum - b.sum || a.name.localeCompare(b.name))[0];
+  return st.sort((a, b) => a.fetched - b.fetched || b.beers - a.beers || a.name.localeCompare(b.name))[0];
+}
+function renderBeerPick() {
+  const box = $("#beer-pick");
+  box.innerHTML = "";
+  const all = boardDocs.length && boardDocs.every((p) => beerSel.has(p.id));
+  const mk = (label, on, fn) => {
+    const c = document.createElement("button");
+    c.type = "button";
+    c.className = "chip" + (on ? " on" : "");
+    c.textContent = label;
+    c.onclick = fn;
+    box.appendChild(c);
+  };
+  mk("👥 Alle", all, () => { beerSel = all ? new Set() : new Set(boardDocs.map((p) => p.id)); renderBeerPick(); });
+  [...boardDocs].sort((x, y) => x.name.localeCompare(y.name)).forEach((p) =>
+    mk(p.name, beerSel.has(p.id), () => { beerSel.has(p.id) ? beerSel.delete(p.id) : beerSel.add(p.id); renderBeerPick(); }));
+  const n = boardDocs.filter((p) => beerSel.has(p.id)).length;
+  $("#beer-submit").textContent = n ? `🍺 Ich hab ${n} Bier geholt` : "Erst auswählen, für wen";
+  $("#beer-submit").disabled = !n;
 }
 function renderKasse() {
   const nx = nextPayer();
   $("#kasse-next").textContent = nx ? `${nx.name}${nx.id === meId ? " (du!) 🫵" : " 🫵"}` : "–";
   $("#kasse-stats").innerHTML = kasseStats()
-    .sort((a, b) => b.count - a.count || b.sum - a.sum)
-    .map((r) => `<tr class="${r.id === meId ? "me" : ""}"><td>${esc(r.name)}</td><td>${r.count}</td><td>${r.sum ? euro(r.sum) : "–"}</td></tr>`)
+    .sort((a, b) => b.beers - a.beers || b.fetched - a.fetched)
+    .map((r) => `<tr class="${r.id === meId ? "me" : ""}"><td>${esc(r.name)}</td><td>${r.fetched}</td><td>${r.beers} 🍺</td></tr>`)
     .join("");
+  renderBeerPick();
   const ul = $("#kasse-list");
-  ul.innerHTML = rounds.length ? "" : '<li class="muted small">Noch keine Runde bezahlt.</li>';
+  ul.innerHTML = rounds.length ? "" : '<li class="muted small">Noch kein Bier geholt.</li>';
+  const nameOf = (id) => boardDocs.find((p) => p.id === id)?.name || id;
   rounds.slice(0, 40).forEach((r) => {
     const li = document.createElement("li");
-    li.innerHTML = `🍺 <b>${esc(r.byName)}</b> ${r.amount ? euro(r.amount) : ""} ${r.note ? "· " + esc(r.note) : ""}
+    const f = r.for || [];
+    const forTxt = f.length && f.length >= boardDocs.length ? "alle" : f.map(nameOf).join(", ");
+    li.innerHTML = `🍺 <b>${esc(r.byName)}</b> hat ${f.length} Bier geholt ${forTxt ? "für " + esc(forTxt) : ""}
       <div class="time">${new Date(r.at).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" })}</div>`;
     if (r.byId === meId) {
       const b = document.createElement("button");
@@ -1468,17 +1492,14 @@ function renderKasse() {
 }
 $("#kasse-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const raw = $("#kasse-amount").value.replace(/[^\d,.]/g, "").replace(",", ".");
-  const num = parseFloat(raw);
-  if (raw && (!isFinite(num) || num < 0)) return toast("Betrag bitte als Zahl, z. B. 24,50");
-  const amount = raw ? Math.round(num * 100) / 100 : null;
-  const note = $("#kasse-note").value.trim();
-  await addDoc(collection(db, "rounds"), { byId: meId, byName: me.name, amount: amount || null, note, at: Date.now() });
-  $("#kasse-amount").value = "";
-  $("#kasse-note").value = "";
+  const ids = boardDocs.filter((p) => beerSel.has(p.id)).map((p) => p.id);
+  if (!ids.length) return toast("Wähl aus, für wen das Bier ist");
+  await addDoc(collection(db, "rounds"), { byId: meId, byName: me.name, for: ids, at: Date.now() });
+  beerSel = new Set();
   const nx = nextPayer();
-  await chatSystem(`🍺 ${me.name} hat eine Runde geschmissen${amount ? ` (${euro(amount)})` : ""}${note ? ` in ${note}` : ""}. Prost! Als Nächstes ist ${nx ? nx.name : "jemand"} dran 🫵`, "ok");
-  toast("Runde eingetragen 🍺");
+  const forTxt = ids.length >= boardDocs.length ? "alle" : ids.map((id) => boardDocs.find((p) => p.id === id)?.name).join(", ");
+  await chatSystem(`🍺 ${me.name} hat ${ids.length} Bier geholt für ${forTxt}. Prost! Als Nächstes holt ${nx ? nx.name : "jemand"} 🫵`, "ok");
+  toast("Eingetragen 🍺");
 });
 
 // ---------- Unter-Reiter im Spiele-Tab ----------
