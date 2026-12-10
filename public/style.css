@@ -317,3 +317,9 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 /* Bierrunden */
 .beer-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .beer-pick .chip.on { background: var(--gold); color: #1a1a1a; border-color: var(--gold); font-weight: 700; }
+
+/* Strafshots */
+.shot-list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
+.shot-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.shot-item.mine { border-color: var(--red-bright); }
+.shot-item .btn { white-space: nowrap; }

@@ -290,6 +290,7 @@ function listenGame() {
       renderGericht();
       renderPoll();
       renderKasse();
+      renderShots();
     }),
     onSnapshot(query(collection(db, "log"), orderBy("at", "desc"), limit(80)), (snap) => {
       // Neue Einträge von anderen mit Punkten → Benachrichtigung
@@ -328,6 +329,10 @@ function listenGame() {
         : inTestRound() ? "Pflicht-Alarm: AN (Testrunde)" : "Pflicht-Alarm: aus";
       $("#test-mode").textContent = testMode ? "Testmodus: AN (keine Wartezeit)" : "Testmodus: aus";
       tick();
+    }),
+    onSnapshot(query(collection(db, "shots"), orderBy("at", "desc"), limit(400)), (s) => {
+      shots = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderShots();
     }),
     onSnapshot(query(collection(db, "claims"), orderBy("at", "desc"), limit(40)), (s) => {
       claims = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => c.status === "open").sort((a, b) => a.at - b.at);
@@ -781,6 +786,7 @@ async function resolveCurrent(res) {
     }
     await updateDoc(doc(db, "players", meId), { points: increment(pts), current: null });
     await log({ who: me.name, text: `${label}: ${cur.text}`, points: pts });
+    await addShot(meId, me.name, res === "expired" ? `Zeit verpennt: ${cur.text}` : `Verweigert: ${cur.text}`);
     const sign = pts > 0 ? `+${pts}` : `${pts}`;
     const chatTxt = {
       done: `✅ ${me.name} hat die Aufgabe geschafft (${sign}): „${cur.text}“`,
@@ -1318,6 +1324,7 @@ async function verdict(id) {
     who: loserName, byId: loserId, points: -1,
     text: guilty ? `wurde schuldig gesprochen (${g}:${i}): „${d.charge}“ 🥃` : `hat falsch angeklagt (${g}:${i}): „${d.charge}“ 🥃`,
   });
+  await addShot(loserId, loserName, guilty ? `Schuldig: ${d.charge}` : `Falsch angeklagt: ${d.charge}`);
   await chatSystem(
     guilty
       ? `🔨 SCHULDIG (${g}:${i})! ${d.accusedName} wegen „${d.charge}“: −1 Punkt und ${penalty()} 🥃`
@@ -1423,6 +1430,76 @@ function renderTitles() {
     ? withT.map((p) => `<li><b>${esc(p.name)}</b>: ${p.titles.map((t) => `<span class="title-chip">${esc(t)}</span>`).join(" ")}</li>`).join("")
     : '<li class="muted small">Noch keine Titel. Spiele → Wer würde?</li>';
 }
+
+// ---------- Strafshots: Zähler + abhaken ----------
+let shots = [];
+let shotSel = new Set();
+async function addShot(forId, forName, reason) {
+  if (penalty() !== "Strafshot") return; // bei Liegestütz-Strafen kein Shot
+  await addDoc(collection(db, "shots"), { forId, forName, reason, done: false, at: Date.now(), byName: me?.name || "" });
+}
+async function drinkShot(sh) {
+  try {
+    await runTransaction(db, async (tx) => {
+      const ref = doc(db, "shots", sh.id);
+      const d = (await tx.get(ref)).data();
+      if (!d || d.done) throw new Error("Schon abgehakt");
+      tx.update(ref, { done: true, doneAt: Date.now(), doneBy: me.name });
+    });
+  } catch (e) { return toast(e.message); }
+  await chatSystem(`🥃 ${sh.forName} hat den Strafshot getrunken${sh.reason ? ` („${sh.reason}“)` : ""}. Priekā! 🫡`, "ok");
+}
+function renderShots() {
+  if (!$("#shot-stats")) return;
+  const st = boardDocs.map((p) => {
+    const mine = shots.filter((x) => x.forId === p.id);
+    return { id: p.id, name: p.name, open: mine.filter((x) => !x.done).length, done: mine.filter((x) => x.done).length };
+  }).sort((a, b) => b.open - a.open || b.done - a.done || a.name.localeCompare(b.name));
+  $("#shot-stats").innerHTML = st
+    .map((r) => `<tr class="${r.id === meId ? "me" : ""}"><td>${esc(r.name)}</td><td>${r.open ? `<b class="pts-minus">${r.open}</b>` : "0"}</td><td>${r.done} 🥃</td></tr>`)
+    .join("");
+  const open = shots.filter((x) => !x.done).sort((a, b) => (a.forId === meId ? -1 : 0) - (b.forId === meId ? -1 : 0) || a.at - b.at);
+  const ul = $("#shot-open");
+  ul.innerHTML = open.length ? "" : '<li class="muted small">Keine offenen Strafshots 😇</li>';
+  open.forEach((sh) => {
+    const li = document.createElement("li");
+    li.className = "shot-item" + (sh.forId === meId ? " mine" : "");
+    li.innerHTML = `<div><b class="n"></b><div class="muted small r"></div></div>`;
+    li.querySelector(".n").textContent = `🥃 ${sh.forName}${sh.forId === meId ? " (du!)" : ""}`;
+    li.querySelector(".r").textContent = sh.reason || "";
+    const b = document.createElement("button");
+    b.className = "btn primary";
+    b.textContent = "✅ Getrunken";
+    b.onclick = () => { b.disabled = true; drinkShot(sh); };
+    li.appendChild(b);
+    ul.appendChild(li);
+  });
+  // Strafshot von Hand verteilen
+  const box = $("#shot-pick");
+  box.innerHTML = "";
+  [...boardDocs].sort((x, y) => x.name.localeCompare(y.name)).forEach((p) => {
+    const c = document.createElement("button");
+    c.type = "button";
+    c.className = "chip" + (shotSel.has(p.id) ? " on" : "");
+    c.textContent = p.name;
+    c.onclick = () => { shotSel.has(p.id) ? shotSel.delete(p.id) : shotSel.add(p.id); renderShots(); };
+    box.appendChild(c);
+  });
+  const n = boardDocs.filter((p) => shotSel.has(p.id)).length;
+  $("#shot-submit").disabled = !n;
+  $("#shot-submit").textContent = n ? `🥃 ${n} Strafshot${n > 1 ? "s" : ""} verteilen` : "Erst auswählen, wer trinken muss";
+}
+$("#shot-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const who = boardDocs.filter((p) => shotSel.has(p.id));
+  if (!who.length) return;
+  const reason = $("#shot-reason").value.trim() || `von ${me.name}`;
+  for (const p of who) await addDoc(collection(db, "shots"), { forId: p.id, forName: p.name, reason, done: false, at: Date.now(), byName: me.name });
+  shotSel = new Set();
+  $("#shot-reason").value = "";
+  await chatSystem(`🥃 Strafshot für ${who.map((p) => p.name).join(", ")}: „${reason}“ (verteilt von ${me.name})`, "fail");
+  toast("Strafshot verteilt 🥃");
+});
 
 // ---------- Bierrunden: wer holt, wer hat wie viel getrunken ----------
 let rounds = [];
@@ -1569,7 +1646,7 @@ async function softReset() {
   ["state", "imposter"].forEach((d) => b1.delete(doc(db, "game", d)));
   b1.set(doc(db, "game", "settings"), { testMode: false, alarm: false });
   await b1.commit();
-  for (const c of ["log", "chat", "trials", "polls", "rounds", "claims"]) await deleteAllIn(c);
+  for (const c of ["log", "chat", "trials", "polls", "rounds", "claims", "shots"]) await deleteAllIn(c);
 }
 async function checkOfficialStart() {
   if (officialStarting || Date.now() < OFFICIAL_START || metaCache.officialStart === OFFICIAL_START) return;
@@ -1597,7 +1674,7 @@ async function checkOfficialStart() {
 async function wipeAndSeed() {
   for (let round = 0; round < 3; round++) {
     let left = 0;
-    for (const c of ["players", "log", "chat", "trials", "polls", "rounds", "claims"]) left += await deleteAllIn(c);
+    for (const c of ["players", "log", "chat", "trials", "polls", "rounds", "claims", "shots"]) left += await deleteAllIn(c);
     const b = writeBatch(db);
     ["state", "imposter", "settings"].forEach((d) => b.delete(doc(db, "game", d)));
     await b.commit();

@@ -228,7 +228,19 @@
         <thead><tr><th>Spieler</th><th>Geholt</th><th>Getrunken</th></tr></thead>
         <tbody id="kasse-stats"></tbody>
       </table>
-      <h2 class="sub">Verlauf</h2>
+      <h2 class="sub">🥃 Strafshots</h2>
+      <table class="kasse-table">
+        <thead><tr><th>Spieler</th><th>Offen</th><th>Getrunken</th></tr></thead>
+        <tbody id="shot-stats"></tbody>
+      </table>
+      <ul id="shot-open" class="shot-list"></ul>
+      <form id="shot-form" class="card">
+        <p class="eyebrow">🥃 Strafshot verteilen</p>
+        <div id="shot-pick" class="chips beer-pick"></div>
+        <input id="shot-reason" placeholder="Wofür? (optional)" maxlength="60" autocomplete="off" style="margin-top:10px;width:100%">
+        <button id="shot-submit" class="btn primary wide" type="submit" disabled>Erst auswählen, wer trinken muss</button>
+      </form>
+      <h2 class="sub">Bier-Verlauf</h2>
       <ul id="kasse-list" class="feed"></ul>
     </div>
 
@@ -274,7 +286,7 @@
           <select id="sim-select"></select>
         </label>
         <div class="reset-box">
-          <p class="muted small">Alles zurücksetzen: setzt alle Punkte auf 0 und löscht Aufgaben, Chat, Verlauf, Gericht, Umfragen, Bierrunden und Imposter-Runden. Kevin, Philipp, Julian, Steven, Sven und Patrick bleiben als Spieler. Alle Geräte werden abgemeldet.</p>
+          <p class="muted small">Alles zurücksetzen: setzt alle Punkte auf 0 und löscht Aufgaben, Chat, Verlauf, Gericht, Umfragen, Bierrunden, Strafshots und Imposter-Runden. Kevin, Philipp, Julian, Steven, Sven und Patrick bleiben als Spieler. Alle Geräte werden abgemeldet.</p>
           <form id="reset-form" class="reset-form">
             <input id="reset-code" placeholder="Reset-Code" inputmode="numeric" autocomplete="off">
             <button class="btn danger" type="submit" id="reset">Zurücksetzen</button>
