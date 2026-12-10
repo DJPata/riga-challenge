@@ -197,6 +197,7 @@ async function registerPush(loud = false) {
 async function start() {
   await signInAnonymously(auth);
   await autoSeed();
+  backfillShots().catch(() => {});
   watchReset();
   ensurePresetPlayers();
 
@@ -1131,7 +1132,8 @@ async function finishClaim(id) {
   });
   await chatSystem(ok
     ? `✅ Bestätigt (${out.up}👍/${out.down}👎): ${out.byName} bekommt +${out.pts} für „${out.text}“`
-    : `👎 Abgelehnt (${out.up}👍/${out.down}👎): ${out.byName} bekommt keine Punkte für „${out.text}“`, ok ? "ok" : "fail");
+    : `👎 Abgelehnt (${out.up}👍/${out.down}👎): ${out.byName} bekommt keine Punkte für „${out.text}“ – und ${penalty()}! ${penalty() === "Strafshot" ? "🥃" : "💪"}`, ok ? "ok" : "fail");
+  if (!ok) await addShot(out.byId, out.byName, `Abgelehnt: ${out.text}`);
 }
 let claimChecking = false;
 async function checkClaims() {
@@ -1429,6 +1431,38 @@ function renderTitles() {
   $("#titles").innerHTML = withT.length
     ? withT.map((p) => `<li><b>${esc(p.name)}</b>: ${p.titles.map((t) => `<span class="title-chip">${esc(t)}</span>`).join(" ")}</li>`).join("")
     : '<li class="muted small">Noch keine Titel. Spiele → Wer würde?</li>';
+}
+
+// Einmalig: Strafshots aus dem bisherigen Spiel (seit offiziellem Start) aus dem Verlauf nachtragen
+async function backfillShots() {
+  const metaRef = doc(db, "game", "meta");
+  const mine = await runTransaction(db, async (tx) => {
+    const m = (await tx.get(metaRef)).data() || {};
+    if (m.shotsBackfill || m.officialStart !== OFFICIAL_START) return false;
+    tx.set(metaRef, { shotsBackfill: Date.now() }, { merge: true });
+    return true;
+  });
+  if (!mine) return;
+  const ms = (t) => (t?.toDate ? t.toDate().getTime() : typeof t === "number" ? t : 0);
+  const [logs, existing] = await Promise.all([getDocs(collection(db, "log")), getDocs(collection(db, "shots"))]);
+  const have = existing.docs.map((d) => d.data());
+  let n = 0;
+  for (const d of logs.docs) {
+    const e = d.data();
+    const t = ms(e.at);
+    if (!e.byId || t < OFFICIAL_START) continue;
+    let reason = null;
+    const txt = e.text || "";
+    if (txt.startsWith("hat verweigert (Strafshot")) reason = "Verweigert: " + txt.replace(/^[^:]*:\s*/, "");
+    else if (txt.startsWith("hat die Zeit verpennt") && txt.includes("Strafshot")) reason = "Zeit verpennt: " + txt.replace(/^[^:]*:\s*/, "");
+    else if (txt.startsWith("wurde schuldig gesprochen")) reason = "Schuldig: " + (txt.match(/„(.*)“/)?.[1] || "");
+    else if (txt.startsWith("hat falsch angeklagt")) reason = "Falsch angeklagt: " + (txt.match(/„(.*)“/)?.[1] || "");
+    if (!reason) continue;
+    if (have.some((x) => x.forId === e.byId && Math.abs((x.at || 0) - t) < 2 * MIN)) continue; // schon drin
+    await addDoc(collection(db, "shots"), { forId: e.byId, forName: e.who, reason, done: false, at: t, byName: "nachgetragen" });
+    n++;
+  }
+  if (n) await chatSystem(`🥃 ${n} Strafshot${n > 1 ? "s" : ""} aus dem bisherigen Spiel nachgetragen. Abhaken im Bier-Tab, wer schon getrunken hat!`, "fail");
 }
 
 // ---------- Strafshots: Zähler + abhaken ----------
