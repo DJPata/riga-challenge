@@ -293,3 +293,8 @@ select { width: 100%; background: var(--surface-2); border: 1px solid var(--line
 .program li.now .pt { color: var(--gold); }
 .sim-label { display: block; margin-top: 10px; font-size: .8rem; color: var(--muted); }
 .chat li.system.sched { border-color: var(--gold); border-style: solid; }
+
+/* Abstimmen: Auswahl vor dem Abschicken, danach gesperrt */
+.btn.pick { background: var(--surface-2); border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
+.locked-note { margin: 4px 0; padding: 12px 14px; border: 1px dashed var(--gold); border-radius: 12px; color: var(--gold); font-weight: 700; font-size: .9rem; }
+#poll-reveal:disabled { opacity: .5; }

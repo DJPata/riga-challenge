@@ -421,15 +421,21 @@ function renderImposter() {
     $("#imp-vote-count").textContent = `(${Object.keys(votes).length}/${players.length} abgestimmt)`;
     const list = $("#imp-vote-list");
     list.innerHTML = "";
+    if (votes[meId]) {
+      list.appendChild(lockedNote(`Du hast für ${pName(votes[meId])} gestimmt.`));
+      return;
+    }
+    const key = "imp-" + (imp.round || 1);
     players.forEach((p) => {
       if (p.id === meId) return;
       const b = document.createElement("button");
-      b.className = "btn" + (votes[meId] === p.id ? " mine" : "");
-      b.innerHTML = `<span></span><span>${votes[meId] === p.id ? "✓" : ""}</span>`;
+      b.className = "btn" + (picks[key] === p.id ? " pick" : "");
+      b.innerHTML = `<span></span><span>${picks[key] === p.id ? "✓" : ""}</span>`;
       b.firstChild.textContent = p.name;
-      b.onclick = () => updateDoc(impRef(), new FieldPath("votes", meId), p.id);
+      b.onclick = () => { picks[key] = p.id; renderImposter(); };
       list.appendChild(b);
     });
+    list.appendChild(sendButton(key, (v) => sendVote(impRef(), v, "voting")));
     return;
   }
 
@@ -1024,6 +1030,36 @@ const ago = (t) => {
   return m < 1 ? "gerade eben" : m < 60 ? `vor ${m} min` : `vor ${Math.round(m / 60)} h`;
 };
 
+// ---------- Abstimmen: auswählen, abschicken, danach fest ----------
+const picks = {}; // Auswahl vor dem Abschicken, je Abstimmung
+async function sendVote(ref, value, okStatus) {
+  try {
+    await runTransaction(db, async (tx) => {
+      const d = (await tx.get(ref)).data();
+      if (!d || d.status !== okStatus) throw new Error("Abstimmung ist schon vorbei");
+      if ((d.votes || {})[meId]) throw new Error("Du hast schon abgestimmt");
+      tx.update(ref, new FieldPath("votes", meId), value);
+    });
+    toast("Stimme abgeschickt 🔒");
+  } catch (e) {
+    toast(e.message);
+  }
+}
+function sendButton(key, onSend) {
+  const b = document.createElement("button");
+  b.className = "btn primary wide";
+  b.textContent = picks[key] ? "🔒 Stimme abschicken" : "Erst auswählen";
+  b.disabled = !picks[key];
+  b.onclick = () => onSend(picks[key]);
+  return b;
+}
+function lockedNote(text) {
+  const d = document.createElement("p");
+  d.className = "locked-note";
+  d.textContent = "🔒 " + text;
+  return d;
+}
+
 // ---------- Riga-Gericht ----------
 let trials = [];
 const QUICK_CHARGES = ["Handy am Tisch", "Englisch geredet", "Über Arbeit geredet", "Runde geschwänzt", "Zu spät", "Eingeschlafen", "Gejammert"];
@@ -1079,13 +1115,15 @@ function renderGericht() {
       <p class="eyebrow">⚖️ Offene Anklage · ${ago(t.at)}</p>
       <p class="task-text">${esc(t.byName)} gegen ${esc(t.accusedName)}</p>
       <p class="charge">„${esc(t.charge)}“</p>
-      ${canVote ? `<div class="levels">
-        <button class="btn ${mine === "guilty" ? "primary" : ""}" data-v="guilty">👎 Schuldig</button>
-        <button class="btn ${mine === "innocent" ? "primary" : ""}" data-v="innocent">👍 Unschuldig</button>
-      </div>` : `<p class="muted small">${meId === t.accusedId ? "Du bist angeklagt. Verteidige dich mündlich!" : "Du bist der Ankläger."}</p>`}
+      ${canVote && !mine ? `<div class="levels">
+        <button class="btn ${picks[t.id] === "guilty" ? "pick" : ""}" data-v="guilty">👎 Schuldig</button>
+        <button class="btn ${picks[t.id] === "innocent" ? "pick" : ""}" data-v="innocent">👍 Unschuldig</button>
+      </div><div data-send></div>` : canVote ? `<p class="locked-note">🔒 Deine Stimme: ${mine === "guilty" ? "Schuldig" : "Unschuldig"}</p>` : `<p class="muted small">${meId === t.accusedId ? "Du bist angeklagt. Verteidige dich mündlich!" : "Du bist der Ankläger."}</p>`}
       <p class="muted small">${voted}/${j.length} Geschworene haben abgestimmt</p>
       <button class="btn wide" data-verdict>🔨 Urteil verkünden</button>`;
-    card.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => updateDoc(doc(db, "trials", t.id), new FieldPath("votes", meId), b.dataset.v)));
+    card.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { picks[t.id] = b.dataset.v; renderGericht(); }));
+    const slot = card.querySelector("[data-send]");
+    if (slot) slot.appendChild(sendButton(t.id, (v) => sendVote(doc(db, "trials", t.id), v, "open")));
     card.querySelector("[data-verdict]").onclick = () => verdict(t.id);
     box.appendChild(card);
   });
@@ -1147,15 +1185,28 @@ function renderPoll() {
     $("#poll-q").textContent = "Wer würde am ehesten " + open.q;
     const list = $("#poll-options");
     list.innerHTML = "";
-    boardDocs.forEach((p) => {
-      const b = document.createElement("button");
-      b.className = "btn" + (votes[meId] === p.id ? " mine" : "");
-      b.innerHTML = `<span>${esc(p.name)}${p.id === meId ? " (du)" : ""}</span><span>${votes[meId] === p.id ? "✓" : ""}</span>`;
-      b.onclick = () => updateDoc(doc(db, "polls", open.id), new FieldPath("votes", meId), p.id);
-      list.appendChild(b);
-    });
+    if (votes[meId]) {
+      list.appendChild(lockedNote(`Du hast für ${nameOf(votes[meId])} gestimmt. Aufgedeckt wird ab ${pollMin()} Stimmen.`));
+    } else {
+      boardDocs.forEach((p) => {
+        const b = document.createElement("button");
+        b.className = "btn" + (picks[open.id] === p.id ? " pick" : "");
+        b.innerHTML = `<span>${esc(p.name)}${p.id === meId ? " (du)" : ""}</span><span>${picks[open.id] === p.id ? "✓" : ""}</span>`;
+        b.onclick = () => { picks[open.id] = p.id; renderPoll(); };
+        list.appendChild(b);
+      });
+      list.appendChild(sendButton(open.id, (v) => sendVote(doc(db, "polls", open.id), v, "open")));
+    }
     const n = Object.keys(votes).length;
     $("#poll-count").textContent = `${n}/${boardDocs.length} haben abgestimmt (geheim)`;
+    const rb = $("#poll-reveal");
+    rb.disabled = n < pollMin();
+    rb.textContent = n < pollMin() ? `Aufdecken ab ${pollMin()} Stimmen` : "Aufdecken";
+    // Haben alle abgestimmt, wird automatisch aufgedeckt
+    if (boardDocs.length && n >= boardDocs.length && !autoRevealing) {
+      autoRevealing = true;
+      revealPoll().finally(() => (autoRevealing = false));
+    }
   }
   $("#poll-last").classList.toggle("hidden", !last);
   if (last) {
@@ -1180,18 +1231,20 @@ $("#poll-new").onclick = async () => {
   await chatSystem(`🗳️ Neue Frage: Wer würde am ehesten ${WHO_WOULD[qi].q} Jetzt unter Spiele abstimmen!`, "poll");
 };
 
-$("#poll-reveal").onclick = async () => {
+const pollMin = () => Math.min(4, Math.max(1, boardDocs.length));
+let autoRevealing = false;
+$("#poll-reveal").onclick = () => revealPoll();
+async function revealPoll() {
   const open = polls.find((p) => p.status === "open");
   if (!open) return;
   const n = Object.keys(open.votes || {}).length;
-  if (n < 2) return toast("Mindestens 2 Stimmen nötig");
-  if (n < boardDocs.length && !window.confirm("Noch nicht alle haben abgestimmt. Trotzdem aufdecken?")) return;
+  if (n < pollMin()) return toast(`Aufdecken erst ab ${pollMin()} Stimmen`);
   let res;
   try {
     res = await runTransaction(db, async (tx) => {
       const ref = doc(db, "polls", open.id);
       const d = (await tx.get(ref)).data();
-      if (!d || d.status !== "open") throw new Error("Schon aufgedeckt");
+      if (!d || d.status !== "open") throw new Error("Schon aufgedeckt ✓");
       const counts = {};
       Object.values(d.votes || {}).forEach((id) => (counts[id] = (counts[id] || 0) + 1));
       const max = Math.max(...Object.values(counts));
@@ -1209,7 +1262,7 @@ $("#poll-reveal").onclick = async () => {
   const wn = winners.map(nameOf).join(" & ");
   await chatSystem(`🗳️ Wer würde am ehesten ${d.q} → ${wn} (${max} Stimmen) ist jetzt „${d.title}“ 🏅. Mehrheit getroffen: +1 für ${majority.map(nameOf).join(", ") || "niemanden"}`, "poll");
   await log({ who: wn, text: `bekommt den Titel „${d.title}“ 🏅` });
-};
+}
 
 function renderTitles() {
   const withT = boardDocs.filter((p) => (p.titles || []).length);
